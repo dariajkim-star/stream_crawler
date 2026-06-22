@@ -1,5 +1,12 @@
 import streamlit as st
 
+#중요!!!! .py 파일 분리한거 가져오기
+#다른 파일 참조 #1. 
+from crawling import crawling_saramin, crawling_work24
+
+#2. 아니면 import crawling as cr하고 main의 cr.crwaling_saramin()로 바꿔줌
+
+
 #layout=페이지 생김새 만들기
 
 #'header'
@@ -7,7 +14,7 @@ st.set_page_config(page_title= "이직정보 크롤링 서비스",
                    layout= 'wide')
 
 st.title ("이직 정보 조회 서비스")
-st.write (""" 팀장님 몰래 이직공고 보고, 대감집 노비하러 가자!   
+st.write (""" 팀장님 몰래 이직공고 보고, 대감집 노비하러 가자!!!!   
           사람인, 고용24, linked-in, 잡플레닛 키워드 자동크롤링 서비스로
           크롤링 결과물은 하단에서 확인가능,    
           csv 파일로 다운받아 엑셀로 열어볼 수 있음. """)
@@ -29,7 +36,7 @@ with st.expander("상세 검색 조건", expanded=True):
 with st.expander("상세 검색 조건", expanded=True):
     col1, col2 = st.columns(2)
 
-    with col1:
+    with col1: #사이트에 상관없이 동일 
         search_text = st.text_input("검색어를 입력", placeholder='예: python, AI')
         except_text = st.text_input("제외할 검색어", 
                                     placeholder='예 : 야간 근무')
@@ -39,6 +46,7 @@ with st.expander("상세 검색 조건", expanded=True):
                                     max_value=30)
         
     with col2: #변수 어디에 담았는지 췤
+
         if site_select == '사람인':
                 #사람인에서 지역코드만 분리
 
@@ -117,4 +125,57 @@ with st.expander("상세 검색 조건", expanded=True):
 
         st.info('컬럼2')
 
-    
+#with의 영향을 안받게 해야함. 
+#st.button(버튼에 들어갈 글자, )'크기조절옵션'
+crawling_clicked = st.button("크롤링시작", 
+                             use_container_width=True,
+                             type='primary')
+
+
+#crawling_clicked, 누름 안누름을 True, False로 구분
+if crawling_clicked:
+#     st.write('누름')
+
+#else:
+#     st.write('안누름')
+
+#크롤링 시행!!
+#1. 크롤링한 결과를 어떻게 받을 것인가? 
+#df = pd.DataFrame
+
+#2. 크롤링 하는 동안 어떻게 안내할 것인가?
+#2-1 검색어나 필수요소가 누락된 경우
+#검색어 누락
+    if not search_text:
+        st.warning('검색어를 입력해주세요.')
+
+
+#크롤링을 해서 결과값을 df로 받고 나중에 df로 보여주세요!
+#2-2 크롤링 시행하는 동안 기둘...
+    else:
+         with st.spinner(f"{site_select}에서 {search_text} 검색결과 가져오는 중..."):
+              if site_select == '사람인':
+                #사람인일때 크롤링함수
+                df = crawling_saramin(search_text=search_text,
+                                      except_text=except_text,
+                                      region=locations if locations else None,
+                                      category=category if category else "",
+                                      career=career,
+                                      education=edu,
+                                      max_pages=max_pages)
+              else:
+                #고용24 크롤링함수
+                df = crawling_work24()
+
+              #{}여서 []로 감싸서 호출하고 데려옴
+              st.session_state['df'] = df
+
+#랜더링 = 화면에 그려주는거
+#streamlit 랜더링하는 사이에 수정하면 다 날아감.
+#st.session_state 임시저장소, {}로 저장
+#session_state['df']로 불러오기 가능
+#이 코드가 없으면 df 출력이 안됨!!!!! 매우 중요!!!!!
+# 둘 다 같은 코드를 다르게 표현한거
+#df = st.session_state.df
+if 'df' in st.session_state:
+    df = st.session_state['df']
