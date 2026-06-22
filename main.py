@@ -1,8 +1,8 @@
 import streamlit as st
-
+import pandas as pd
 #중요!!!! .py 파일 분리한거 가져오기
 #다른 파일 참조 #1. 
-from crawling import crawling_saramin, crawling_work24
+from crawling import crawling_saramin, crawling_work24, download_to_csv
 
 #2. 아니면 import crawling as cr하고 main의 cr.crwaling_saramin()로 바꿔줌
 
@@ -127,21 +127,26 @@ with st.expander("상세 검색 조건", expanded=True):
 
 #with의 영향을 안받게 해야함. 
 #st.button(버튼에 들어갈 글자, )'크기조절옵션'
+
+if 'df' not in st.session_state:
+    st.session_state['df'] = pd.DataFrame()
+
 crawling_clicked = st.button("크롤링시작", 
                              use_container_width=True,
                              type='primary')
 
 
+
+
 #crawling_clicked, 누름 안누름을 True, False로 구분
 if crawling_clicked:
-#     st.write('누름')
-
-#else:
-#     st.write('안누름')
+     st.write('누름')
+else:
+     st.write('안누름')
 
 #크롤링 시행!!
 #1. 크롤링한 결과를 어떻게 받을 것인가? 
-#df = pd.DataFrame
+if crawling_clicked:
 
 #2. 크롤링 하는 동안 어떻게 안내할 것인가?
 #2-1 검색어나 필수요소가 누락된 경우
@@ -158,17 +163,24 @@ if crawling_clicked:
                 #사람인일때 크롤링함수
                 df = crawling_saramin(search_text=search_text,
                                       except_text=except_text,
-                                      region=locations if locations else None,
-                                      category=category if category else "",
+                                      region= locations,
+                                      category =category, 
                                       career=career,
-                                      education=edu,
-                                      max_pages=max_pages)
+                                      education= edu,
+                                      max_pages=max_pages )
               else:
                 #고용24 크롤링함수
-                df = crawling_work24()
+                df = crawling_work24(search_text=search_text,
+                                      except_text=except_text,
+                                      region=region ,
+                                      category=occupation ,
+                                      career=cat_options ,
+                                      education= edu_option,
+                                      max_pages=max_pages )
 
-              #{}여서 []로 감싸서 호출하고 데려옴
-              st.session_state['df'] = df
+                #{}여서 []로 감싸서 호출하고 데려옴
+    
+    st.session_state['df'] = df
 
 #랜더링 = 화면에 그려주는거
 #streamlit 랜더링하는 사이에 수정하면 다 날아감.
@@ -176,6 +188,19 @@ if crawling_clicked:
 #session_state['df']로 불러오기 가능
 #이 코드가 없으면 df 출력이 안됨!!!!! 매우 중요!!!!!
 # 둘 다 같은 코드를 다르게 표현한거
-#df = st.session_state.df
+df = st.session_state.df
 if 'df' in st.session_state:
-    df = st.session_state['df']
+     df = st.session_state['df']
+st.write(df)
+
+if not df.empty:
+    st.subheader('검색결과')
+    st.dataframe(df, use_container_width= True,
+                 hide_index=True)
+    
+    csv_data = download_to_csv(df)
+    st.download_button(label='csv 결과 다운로드', 
+                       data=csv_data,
+            file_name= f'crawling_results_{site_select}.csv',
+                       mime='text/csv')
+    

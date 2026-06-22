@@ -4,7 +4,11 @@ import requests #url html 파일 요청하는거
 from bs4 import BeautifulSoup #정적크롤링해서 파싱으로 필요정보만 추출
 import pandas as pd
 import re #정규표현식-문자열 정제
-
+from io import StringIO
+def download_to_csv(df):
+    buffer = StringIO()
+    df.to_csv(buffer, index=False)
+    return buffer.getvalue().encode('utf-8-sig')
 
 # 검색어search_text에 들어갈 요소들, 제외할 검색어, 지역, 경력, 학력, 페이지 수, 직무
 # 들어올 매개변수에 입력될 자료형을 미리 안내. :str/list/int  
@@ -33,105 +37,114 @@ def crawling_saramin(search_text:str,
         "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
     }
 
+    for page in range (1, max_pages+1):
+
+
     #파라미터 정제
     #키는 웹사이트에서 지정한 키
     #url 주소에서 찾는거임
-    parameters = {'searchword': search_text,
-                  'except_read': except_text, #key는 f12로 찝어옴
-                  'recruitPage': max_pages} #comp_page는 회사검색용, 채용공고는 recruitPage
-    
-    #웹주소에서 파라미터 찾는거임
-    #직무
-    if category :
-        parameters['cat_mcd'] = category
+        parameters = {'searchword': search_text,
+                    'except_read': except_text, #key는 f12로 찝어옴
+                    'comp_Page': page} #comp_page는 회사검색용, 채용공고는 recruitPage
+        
+        #웹주소에서 파라미터 찾는거임
+        #직무
+        if category :
+            parameters['cat_mcd'] = category
 
-    #위치
-    if region:
-        parameters['loc_mcd'] = region
+        #위치
+        if region:
+            parameters['loc_mcd'] = region
 
-    #경력
-    if career:
-        parameters['career_mcd'] = career
+        #경력
+        if career:
+            parameters['career_mcd'] = career
 
-    #학력
-    if education:
-        parameters['education_mcd'] = education 
+        #학력
+        if education:
+            parameters['education_mcd'] = education 
 
-    response = requests.get(url=base_url,
-            headers=headers,
-            params=parameters,
-            timeout=15)
+        try: 
+            response = requests.get(url=base_url,
+                    headers=headers,
+                    params=parameters,
+                    timeout=15)
 
-    #파싱용 객체 생성
-    soup = BeautifulSoup(response.text, 'html.parser')
+            
+            #파싱용 객체 생성
+            soup = BeautifulSoup(response.text, 'html.parser')
 
-    #내가 필요한 결과의 '구분자' 전달 추출
-    #soup.select('구분자') : 모든 내용
-    #soup.select_one('구분자') : 하나의 내용
-    #개발자 도구로 박스찝으면 'div item_recruit'-> 이게 구분자
+            #내가 필요한 결과의 '구분자' 전달 추출
+            #soup.select('구분자') : 모든 내용
+            #soup.select_one('구분자') : 하나의 내용
+            #개발자 도구로 박스찝으면 'div item_recruit'-> 이게 구분자
 
-    items = soup.select('div.item_recruit')
+            items = soup.select('div.item_recruit')
 
-    #여러번 가져오니까 for문
-    for item in items:
-        job_area = item.select_one('div.area_job')
-        corp_area = item.select_one('div.area_corp')
+            #여러번 가져오니까 for문
+            for item in items:
+                job_area = item.select_one('div.area_job')
+                corp_area = item.select_one('div.area_corp')
 
-        #정보가 없을 경우 return을 쓰면 함수가 끝나버리니까
-        if not job_area:
-            #한칸의 정보가 없을 때 이번만 넘어가자 = continue
-            continue
+                #정보가 없을 경우 return을 쓰면 함수가 끝나버리니까
+                if not job_area:
+                    #한칸의 정보가 없을 때 이번만 넘어가자 = continue
+                    continue
 
-        #직무, 회사정보 get
-        #span 카테고리의 상위카테고리의 클래스를 찝는거임.
-        job_title_elem = job_area.select_one('.job_tit')
-        if not job_title_elem:
-            continue
-        job_title = job_title_elem.get_text(strip=True) #job_tit 안의 text 줍줍
-        condition_area = job_area.select_one('.job_condition')
-        if not condition_area:
-            continue
-        #혹시 span이 아닌 애들이 하위코드에 있을 수도 있어서 안전하게
-        spans = condition_area.select('span')
-        if len(spans) < 2:
-            continue
+                #직무, 회사정보 get
+                #span 카테고리의 상위카테고리의 클래스를 찝는거임.
+                job_title_elem = job_area.select_one('.job_tit')
+                if not job_title_elem:
+                    continue
+                job_title = job_title_elem.get_text(strip=True) #job_tit 안의 text 줍줍
+                condition_area = job_area.select_one('.job_condition')
+                if not condition_area:
+                    continue
+                #혹시 span이 아닌 애들이 하위코드에 있을 수도 있어서 안전하게
+                spans = condition_area.select('span')
+                if len(spans) < 2:
+                    continue
 
-        location = spans[0].get_text(strip=True)
-        condition1 = spans[1].get_text(strip=True)
-        job_sector = item.select_one('div.job_sector')
-        condition2 = job_sector.get_text(strip=True) 
+                location = spans[0].get_text(strip=True)
+                condition1 = spans[1].get_text(strip=True)
+                job_sector = item.select_one('div.job_sector')
+                condition2 = job_sector.get_text(strip=True) 
 
-        #회사정보: 구분자 이름 다 개발자툴로 class 찝어온거
-        #직관적인거 div ~ , 상위 태그 class 찝을 때 .corp_name
-        if not corp_area:
-            continue
-        #"corp_name" 가져오고 싶은데 안 가져와져서 strong으로 가져옴
-        corp_name = corp_area.select_one('strong') 
-        if not corp_name:
-            continue
-        corp_name = corp_name.get_text(strip=True)
+                #회사정보: 구분자 이름 다 개발자툴로 class 찝어온거
+                #직관적인거 div ~ , 상위 태그 class 찝을 때 .corp_name
+                if not corp_area:
+                    continue
+                #"corp_name" 가져오고 싶은데 안 가져와져서 strong으로 가져옴
+                corp_name = corp_area.select_one('strong') 
+                if not corp_name:
+                    continue
+                corp_name = corp_name.get_text(strip=True)
 
-        #상세페이지 : 링크는 href가 구분자임
-        #이 링크의 상위태그가 job_tit이니까 아까쓴 그코드 가져와서 타고 들어감
-        link = job_title_elem.select_one('.data_layer[href]')
-        if not link:
-            continue
-        #href 뒤에 zf_user가 상대경로라서! 근본링크+link.get('href')
-        real_link = 'https://www.saramin.co.kr' + link.get('href')
+                #상세페이지 : 링크는 href가 구분자임
+                #이 링크의 상위태그가 job_tit이니까 아까쓴 그코드 가져와서 타고 들어감
+                link = job_title_elem.select_one('.data_layer[href]')
+                if not link:
+                    continue
+                #href 뒤에 zf_user가 상대경로라서! 근본링크+link.get('href')
+                real_link = 'https://www.saramin.co.kr' + link.get('href')
 
-        rows.append({
-            '직무명': job_title,
-            '위치': location,
-            '조건1':condition1,
-            '조건2':condition2,
-            '회사이름':corp_name,
-            '링크': real_link
-        })
+                rows.append({
+                    '직무명': job_title,
+                    '위치': location,
+                    '조건1':condition1,
+                    '조건2':condition2,
+                    '회사이름':corp_name,
+                    '링크': real_link
+                })
+        except Exception as e:
+            print (f'으아아아 에러{e}')
+            break
 
-    df = pd.DataFrame(rows, columns=columns)
-    print(df)
 
-    return df
+        df = pd.DataFrame(rows, columns=columns)
+    # print(df)
+
+        return df
 
 
 
@@ -248,13 +261,13 @@ def crawling_work24(search_text:str,
         #     '위치': region
         # })
 
+    df = pd.DataFrame(rows)
+    return df
 
-    return "고용24 결과"
 
-
-#진입점
-if __name__ == '__main__':
-     #매개변수 넣어야 크롤링이 돌아간다
-     #cmd가서 python ./crawling.py
-     crawling_work24("AI")
+# #진입점
+# if __name__ == '__main__':
+#      #매개변수 넣어야 크롤링이 돌아간다
+#      #cmd가서 python ./crawling.py
+#      crawling_work24("AI")
 
